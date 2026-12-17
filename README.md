@@ -73,7 +73,9 @@ npm start
 The server port is 8080. The unauthenticated `GET /api/live`
 endpoint reports process/configuration liveness. `GET /api/ready` and the compatible
 `GET /api/health` alias probe the configured JWKS with a timeout, bound the response,
-cache the result briefly, and return 503 while it is unusable. `GET /api/jenkins-servers`
+cache the result briefly, and return 503 while it is unusable in OIDC mode. Readiness
+reports the mode-neutral `checks.authentication` value. The legacy `checks.oidc`
+field remains present only in OIDC mode and is omitted in local mode. `GET /api/jenkins-servers`
 and `/mcp` require `Authorization: Bearer <OIDC access token>` in OIDC mode.
 
 API-token credentials require both `envRef` and `usernameEnvRef`; basic credentials

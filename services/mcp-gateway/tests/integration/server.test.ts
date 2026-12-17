@@ -43,7 +43,10 @@ describe("HTTP gateway", () => {
   it("reports healthy local dependencies", async () => {
     const response = await app.inject({ method: "GET", url: "/api/health" });
     expect(response.statusCode).toBe(200);
-    expect(response.json()).toMatchObject({ status: "ok", checks: { configuredServers: 2 } });
+    expect(response.json()).toMatchObject({
+      status: "ok",
+      checks: { authentication: true, oidc: true, configuredServers: 2 }
+    });
   });
 
   it("distinguishes liveness from OIDC readiness", async () => {
@@ -61,7 +64,10 @@ describe("HTTP gateway", () => {
       for (const path of ["/api/ready", "/api/health"]) {
         const response = await unavailable.inject({ method: "GET", url: path });
         expect(response.statusCode).toBe(503);
-        expect(response.json()).toMatchObject({ status: "unready", checks: { oidc: false } });
+        expect(response.json()).toMatchObject({
+          status: "unready",
+          checks: { authentication: false, oidc: false }
+        });
       }
     } finally {
       await unavailable.close();
@@ -123,6 +129,17 @@ describe("HTTP gateway", () => {
       });
       expect(response.statusCode).toBe(200);
       expect(response.json()).toEqual({ servers: [{ id: "primary", internal: false }] });
+      const readiness = await local.inject({ method: "GET", url: "/api/ready" });
+      expect(readiness.statusCode).toBe(200);
+      expect(readiness.json()).toEqual({
+        status: "ok",
+        checks: {
+          config: true,
+          authentication: true,
+          credentials: true,
+          configuredServers: 2
+        }
+      });
     } finally {
       await local.close();
     }
@@ -229,6 +246,38 @@ describe("HTTP gateway", () => {
       ...dependencies,
       environment: { GATEWAY_AUTH_MODE: "invalid" }
     })).rejects.toThrow("GATEWAY_AUTH_MODE must be either");
+  });
+
+  it("reports unready when local authentication readiness fails", async () => {
+    const local = await buildServer({
+      loaded: { path: "/secure/local/config.yaml", config },
+      verifier: {
+        ready: async () => false,
+        verify: async () => ({ subject: "alice", claims: {} })
+      },
+      environment: {
+        GATEWAY_AUTH_MODE: "local",
+        HOST: "127.0.0.1",
+        LOCAL_AUTH_SUBJECT: "alice"
+      },
+      credentials: { resolve: async () => ({ kind: "api-token", username: "alice", secret: "secret" }) }
+    });
+
+    try {
+      const response = await local.inject({ method: "GET", url: "/api/ready" });
+      expect(response.statusCode).toBe(503);
+      expect(response.json()).toEqual({
+        status: "unready",
+        checks: {
+          config: true,
+          authentication: false,
+          credentials: true,
+          configuredServers: 2
+        }
+      });
+    } finally {
+      await local.close();
+    }
   });
 
   it("refuses to expose local mode on a non-loopback binding", async () => {

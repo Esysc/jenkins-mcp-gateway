@@ -8,7 +8,7 @@
 
 ## 1. Project Overview
 
-**Goal**: Build a secure, independently testable, custom remote streamable-HTTP MCP gateway that lets authenticated VS Code clients operate across multiple locally configured Jenkins servers using only supported Jenkins REST APIs, with no Jenkins plugins or Jenkins-side software installation. Gateway client sign-in and Jenkins authentication are separate: OIDC/SSO establishes the gateway identity, while each Jenkins request resolves an independent per-user/per-server Jenkins API token or username/password credential from local configuration and/or process environment.
+**Goal**: Build a secure, independently testable, custom streamable-HTTP MCP gateway that lets authorized VS Code clients operate across multiple locally configured Jenkins servers using only supported Jenkins REST APIs, with no Jenkins plugins or Jenkins-side software installation. Gateway client sign-in and Jenkins authentication are separate: OIDC/SSO or explicit loopback-local identity establishes the gateway identity, while each Jenkins request resolves an independent per-user/per-server Jenkins API token or username/password credential from local configuration and/or process environment.
 
 **App Type**: API only
 
@@ -22,7 +22,7 @@
 
 ## 2. Backend - Custom Node.js Streamable-HTTP MCP Gateway
 
-The backend exposes the MCP endpoint through a custom TypeScript/Node.js HTTP process. It validates and authorizes every tool invocation and permits only locally allowlisted Jenkins origins. Supported operations retrieve job or pipeline configuration, logs, and status, and create or modify jobs or pipelines. Jenkins API tokens are preferred; username/password is a controlled alternative. The OIDC bearer token is never forwarded to Jenkins. Local server definitions, authorization mappings, and credential references come from versionable non-secret configuration plus process environment and a secure local credential-provider abstraction. Secrets are never logged, and missing or unresolved credentials fail closed. Jenkins CSRF crumbs are obtained and attached when required.
+The backend exposes the MCP endpoint through a custom TypeScript/Node.js HTTP process. It validates or establishes the configured gateway identity, authorizes every tool invocation, and permits only locally allowlisted Jenkins origins. Supported operations retrieve job or pipeline configuration, logs, and status, and create or modify jobs or pipelines. Jenkins API tokens are preferred; username/password is a controlled alternative. OIDC bearer tokens are never forwarded to Jenkins. Local mode is restricted to loopback binding and request sources. Local server definitions, authorization mappings, and credential references come from versionable non-secret configuration plus process environment and a secure local credential-provider abstraction. Secrets are never logged, and missing or unresolved credentials fail closed. Jenkins CSRF crumbs are obtained and attached when required.
 
 | Component | Technology |
 |-----------|-----------|
@@ -45,7 +45,7 @@ The backend exposes the MCP endpoint through a custom TypeScript/Node.js HTTP pr
 | Service / Component | Role in App | Environment Variable | Default Value (Local) | Classification |
 |--------------------|-------------|----------------------|------------------------|----------------|
 | Custom Fastify MCP gateway | Host the streamable-HTTP MCP endpoint and enforce gateway authentication, authorization, rate limits, and Jenkins-origin allowlisting. | `PORT` | `8080` | Essential |
-| Corporate OIDC provider | Authenticate VS Code MCP clients to the gateway through corporate SSO. The provider must support token validation from a configured issuer/audience/JWKS endpoint; provider choice remains configurable. | `OIDC_ISSUER`, `OIDC_AUDIENCE`, `OIDC_JWKS_URI` | unset; required at runtime | Essential |
+| Authentication | OIDC mode authenticates VS Code MCP clients through corporate SSO. Loopback-only local mode is available for a single local developer and requires an explicit subject plus a loopback bind. | `GATEWAY_AUTH_MODE`, `OIDC_ISSUER`, `OIDC_AUDIENCE`, `OIDC_JWKS_URI`, `LOCAL_AUTH_SUBJECT`, `HOST` | OIDC mode; local mode is opt-in | Essential |
 | Local configuration loader | Load Jenkins server definitions, identity-to-server policy, and credential references from a strict local non-secret YAML file. | `GATEWAY_CONFIG_PATH` | `./config/gateway.local.yaml` | Essential |
 | Local credential provider | Resolve Jenkins API tokens or username/password per authenticated user and Jenkins server from the exact environment references in local configuration or an injected secure local provider; never persist or return secret values. | Configured `envRef`, `usernameEnvRef`, or `passwordEnvRef` | unset | Essential |
 | Structured logging | Emit redacted security/audit events, request correlation, metrics, and errors to stdout/stderr or a configured local collector; no persistent gateway database is required. | `LOG_LEVEL` | `info` | Essential |
@@ -58,7 +58,7 @@ No Azure Key Vault, cloud configuration store, database, Blob Storage, or other 
 
 ## 4. Prerequisites
 
-The gateway requires Node.js, npm, and the Node TypeScript toolchain. The operator must provide an OIDC client configuration and local gateway configuration. Docker is optional for containerized local execution. Corporate OIDC remains the gateway identity provider; it does not provide Jenkins credentials. No installation or plugin change is required on Jenkins.
+The gateway requires Node.js, npm, and the Node TypeScript toolchain. Networked deployments require an OIDC client configuration. Local mode is explicitly selected with `GATEWAY_AUTH_MODE=local`, requires a configured `LOCAL_AUTH_SUBJECT`, and refuses non-loopback `HOST` values and non-loopback request sources. Local mode must not be exposed through a proxy or used for multi-user access. Corporate OIDC does not provide Jenkins credentials. No installation or plugin change is required on Jenkins.
 
 ### Run
 
@@ -132,8 +132,8 @@ jenkins-mcp-gateway/
 | # | Method | Path | Description | Request Body | Response Body | Status Codes |
 |---|--------|------|-------------|--------------|--------------|-------------|
 | 1 | GET | `/api/live` | Report process and local-configuration liveness without making a network request. | — | `{ status, checks }` | 200 |
-| 2 | GET | `/api/ready`, `/api/health` | Report readiness; OIDC JWKS is probed with a bounded, cached network request and unusable JWKS returns 503. | — | `{ status, checks }` | 200, 503 |
-| 3 | POST | `/mcp` | Streamable-HTTP MCP JSON-RPC endpoint for OIDC-authenticated clients. Tools permit reading job/pipeline configuration, logs, and status and creating or modifying jobs and pipelines. Every invocation enforces identity-to-server authorization, rate limits, origin allowlisting, DNS/IP validation, credential resolution, redaction, and Jenkins crumb handling. | MCP JSON-RPC request | Streamable MCP JSON-RPC responses and events | 200, 400, 401, 403, 404, 409, 422, 429, 500, 502, 503 |
+| 2 | GET | `/api/ready`, `/api/health` | Report readiness. OIDC mode probes JWKS with a bounded, cached request; every mode reports `checks.authentication`. Unusable authentication returns 503. | — | `{ status, checks }` | 200, 503 |
+| 3 | POST | `/mcp` | Streamable-HTTP MCP JSON-RPC endpoint for OIDC or explicitly configured loopback-local clients. Tools permit reading job/pipeline configuration, logs, and status and creating or modifying jobs and pipelines. Every invocation enforces identity-to-server authorization, rate limits, origin allowlisting, DNS/IP validation, credential resolution, redaction, and Jenkins crumb handling. | MCP JSON-RPC request | Streamable MCP JSON-RPC responses and events | 200, 400, 401, 403, 404, 409, 422, 429, 500, 502, 503 |
 | 4 | GET | `/api/jenkins-servers` | Return locally configured Jenkins server aliases visible to the authenticated identity, excluding URLs marked internal where policy requires and excluding all credentials. Configuration changes require an operator-managed local edit and process reload/restart, not a public mutation API. | — | `{ servers }` | 200, 401, 403 |
 
 ---

@@ -98,19 +98,20 @@ export async function buildServer(dependencies: ServerDependencies = {}): Promis
   };
 
   const readiness = async () => {
-    let oidc = false;
+    let authentication = false;
     try {
-      oidc = await verifier.ready();
+      authentication = await verifier.ready();
     } catch {
-      oidc = false;
+      authentication = false;
     }
     const checks = {
       config: true,
-      oidc: authMode === "oidc" ? oidc : true,
+      authentication,
+      oidc: authMode === "oidc" ? authentication : undefined,
       credentials: Boolean(credentials),
       configuredServers: servers.size
     };
-    const ready = checks.oidc && checks.credentials && checks.config;
+    const ready = checks.authentication && checks.credentials && checks.config;
     return { ready, body: { status: ready ? "ok" : "unready", checks } };
   };
 
