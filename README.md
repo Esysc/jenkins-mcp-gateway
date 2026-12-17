@@ -145,6 +145,18 @@ npm test
 npm audit
 ```
 
+Install and run the repository checks before committing:
+
+```bash
+python3 -m venv .venv
+.venv/bin/python -m pip install pre-commit
+.venv/bin/pre-commit install
+.venv/bin/pre-commit run --all-files
+```
+
+The hooks also reject private keys, local credential files, and common embedded
+Jenkins/OAuth credential forms.
+
 Tests cover configuration validation, OIDC-protected routes, stateful MCP transport,
 authorization, API-token/basic credential modes, fail-closed credentials, redaction,
 SSRF/private-address blocking (including IPv4-mapped IPv6), bounded Jenkins and JWKS
