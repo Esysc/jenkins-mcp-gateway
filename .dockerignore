@@ -1,0 +1,7 @@
+node_modules
+dist
+coverage
+.git
+.azure
+config/gateway.local.yaml
+.env

@@ -1,0 +1,35 @@
+version: 1
+jenkinsServers:
+  - id: corporate
+    baseUrl: https://jenkins.example.com
+    internal: false
+    allowPrivateNetwork: false
+    credential:
+      mode: api-token
+      envRef: JENKINS_MCP_CREDENTIAL_corporate
+      usernameEnvRef: JENKINS_MCP_CREDENTIAL_corporate_USER
+    policy:
+      identities:
+        # Match LOCAL_AUTH_SUBJECT in local mode, or an OIDC sub in OIDC mode.
+        - sub: "local-vscode"
+          roles: [read, write]
+  - id: engineering
+    baseUrl: https://jenkins-engineering.example.com
+    internal: true
+    allowPrivateNetwork: false
+    credential:
+      mode: basic
+      usernameEnvRef: JENKINS_MCP_CREDENTIAL_engineering_USER
+      passwordEnvRef: JENKINS_MCP_CREDENTIAL_engineering_PASSWORD
+    policy:
+      groups:
+        - claim: groups
+          values: [jenkins-engineering]
+          roles: [read, write]
+security:
+  requestTimeoutMs: 30000
+  rateLimit:
+    max: 60
+    timeWindowMs: 60000
+  allowedReadRoles: [read, write, admin]
+  allowedWriteRoles: [write, admin]

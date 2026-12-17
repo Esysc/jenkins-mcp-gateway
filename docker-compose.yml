@@ -1,0 +1,14 @@
+services:
+  gateway:
+    build: .
+    ports:
+      - "${PORT:-8080}:8080"
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      GATEWAY_CONFIG_PATH: /run/config/gateway.local.yaml
+      PORT: 8080
+    volumes:
+      - ./config/gateway.local.yaml:/run/config/gateway.local.yaml:ro
+    restart: unless-stopped

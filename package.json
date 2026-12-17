@@ -1,0 +1,14 @@
+{
+  "name": "jenkins-mcp-gateway",
+  "private": true,
+  "workspaces": ["services/mcp-gateway"],
+  "scripts": {
+    "build": "npm --workspace services/mcp-gateway run build",
+    "schema:generate": "npm --workspace services/mcp-gateway run schema:generate",
+    "test": "npm --workspace services/mcp-gateway run test",
+    "start": "npm --workspace services/mcp-gateway run start"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}

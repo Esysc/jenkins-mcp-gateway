@@ -1,0 +1,11 @@
+node_modules/
+dist/
+coverage/
+.env
+config/gateway.local.yaml
+*.log
+.azure/.preview-temp/
+.serena/
+.mcp.json
+.github/agents/
+.github/instructions/
