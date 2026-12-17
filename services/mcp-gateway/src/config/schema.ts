@@ -32,6 +32,7 @@ export const jenkinsServerSchema = z.object({
   baseUrl: z.string().url(),
   internal: z.boolean().default(false),
   allowPrivateNetwork: z.boolean().default(false),
+  insecureSkipTlsVerify: z.boolean().default(false),
   credential: credentialReferenceSchema,
   policy: z.object({
     identities: z.array(identityRuleSchema).default([]),

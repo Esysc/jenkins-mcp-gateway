@@ -29,6 +29,10 @@
             "default": false,
             "type": "boolean"
           },
+          "insecureSkipTlsVerify": {
+            "default": false,
+            "type": "boolean"
+          },
           "credential": {
             "oneOf": [
               {

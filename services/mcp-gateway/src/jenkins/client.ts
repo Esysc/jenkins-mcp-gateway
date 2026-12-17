@@ -62,7 +62,14 @@ export class JenkinsClient {
         callback(null, first.address, first.family);
       }
     }) as LookupFunction;
-    const dispatcher = new Agent({ connect: { lookup: pinnedLookup } });
+    const dispatcher = new Agent({
+      connect: {
+        lookup: pinnedLookup,
+        ...(server.insecureSkipTlsVerify
+          ? { rejectUnauthorized: false }
+          : {})
+      }
+    });
     const base = checkedServerUrl(server);
     const url = new URL(path, base);
     if (
