@@ -8,6 +8,8 @@ services:
         required: false
     environment:
       GATEWAY_CONFIG_PATH: /run/config/gateway.local.yaml
+      GATEWAY_AUTH_MODE: oidc
+      HOST: 0.0.0.0
       PORT: 8080
     volumes:
       - ./config/gateway.local.yaml:/run/config/gateway.local.yaml:ro

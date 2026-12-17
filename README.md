@@ -131,10 +131,16 @@ uses the root `Dockerfile`.
 ```bash
 cp config/gateway.example.yaml config/gateway.local.yaml
 chmod 600 config/gateway.local.yaml
+cp .env.example .env
+# Set GATEWAY_AUTH_MODE=oidc and provide OIDC_ISSUER, OIDC_AUDIENCE,
+# OIDC_JWKS_URI, plus Jenkins credentials in .env.
 docker compose up --build
 ```
 
-Supply OIDC and Jenkins credentials through `.env` or your container supervisor.
+Docker Compose explicitly overrides `GATEWAY_AUTH_MODE` and `HOST` for networked
+container access. The loopback-only local mode cannot be reached through a published
+container port, so it is intended for a gateway run directly on the host. Supply OIDC
+and Jenkins credentials through `.env` or your container supervisor.
 The mounted YAML remains read-only in the container. Do not commit `.env` or the
 local YAML.
 
